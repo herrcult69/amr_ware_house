@@ -70,6 +70,7 @@ public static class MiniSimChecks
             Require(Mathf.Approximately(c.wheelRadius, 0.0325f) && Mathf.Approximately(c.trackWidth, 0.2f) && Mathf.Approximately(c.maxLiftHeight, 0.17f), "Wrong controller geometry.");
             var odom = root.GetComponent<PlanarOdometryPublisher>();
             Require(odom.robotBase.name == "drive_centre" && odom.childFrameId == "drive_center" && !odom.useWheelOdometry && odom.publishHz == 50f, "Wrong odometry settings.");
+            Require(odom.wheelRadius == XStackMiniImport.OdomWheelRadius && odom.trackWidth == XStackMiniImport.OdomTrackWidth, "Odometry not calibrated: radius " + odom.wheelRadius + " track " + odom.trackWidth);
             var status = root.GetComponent<MiniStatusPublisher>();
             Require(status != null && status.forkCarriage == c.forkCarriage, "MiniStatusPublisher missing or unwired.");
             var scan = Link(root, "laser_link").GetComponent<PlanarLaserScanPublisher>();
@@ -164,7 +165,8 @@ public static class MiniSimChecks
                 Transform b = odom.robotBase;
                 Vector3 start = b.position;
                 float yaw0 = b.eulerAngles.y;
-                // Wheel odometry, same as PlanarOdometryPublisher.IntegrateWheels.
+                // Wheel odometry, same as PlanarOdometryPublisher.IntegrateWheels (calibrated geometry from the publisher).
+                float wr = odom.wheelRadius > 0f ? odom.wheelRadius : c.wheelRadius, tw = odom.trackWidth > 0f ? odom.trackWidth : c.trackWidth;
                 double x = 0, y = 0, th = 0;
                 float pl = c.leftWheel.jointPosition[0], pr = c.rightWheel.jointPosition[0];
                 for (int i = 0; i < 400; i++)
@@ -172,10 +174,10 @@ public static class MiniSimChecks
                     c.SetWheelVelocities(cmd.x, cmd.y);
                     physics.Simulate(0.01f);
                     float l = c.leftWheel.jointPosition[0], r = c.rightWheel.jointPosition[0];
-                    double dl = Mathf.DeltaAngle(pl * Mathf.Rad2Deg, l * Mathf.Rad2Deg) * Mathf.Deg2Rad * c.wheelRadius;
-                    double dr = Mathf.DeltaAngle(pr * Mathf.Rad2Deg, r * Mathf.Rad2Deg) * Mathf.Deg2Rad * c.wheelRadius;
+                    double dl = Mathf.DeltaAngle(pl * Mathf.Rad2Deg, l * Mathf.Rad2Deg) * Mathf.Deg2Rad * wr;
+                    double dr = Mathf.DeltaAngle(pr * Mathf.Rad2Deg, r * Mathf.Rad2Deg) * Mathf.Deg2Rad * wr;
                     pl = l; pr = r;
-                    double ds = 0.5 * (dl + dr), dth = (dr - dl) / c.trackWidth, mid = th + 0.5 * dth;
+                    double ds = 0.5 * (dl + dr), dth = (dr - dl) / tw, mid = th + 0.5 * dth;
                     x += ds * Math.Cos(mid); y += ds * Math.Sin(mid); th += dth;
                 }
                 Vector3 rel = Quaternion.Inverse(Quaternion.Euler(0, yaw0, 0)) * (b.position - start);

@@ -96,6 +96,15 @@ public static class MiniDormBuilder
         floor.transform.localScale = new Vector3(ARENA_W + 1f, 0.02f, ARENA_L + 1f);
         floor.GetComponent<Renderer>().sharedMaterial = matFloor;
         floor.isStatic = true;
+        // Collider: one flat triangle covering the whole floor, top at y 0, instead of the cube's box. Against the
+        // 2.8 m x 4 m box the drive wheels (small convex hulls) slipped by a position-dependent amount in in-place spins
+        // (wheel odom vs ground truth -2.5% .. +3.7% depending on where the robot spun); a 2-triangle quad was fine
+        // except where the wheels crossed its internal diagonal edge (+1.6%). One triangle has no edge under the floor.
+        // MiniOdomDiag, Unity brief #6.
+        Object.DestroyImmediate(floor.GetComponent<BoxCollider>());
+        var floorCollider = new GameObject("Floor_Collider");
+        floorCollider.AddComponent<MeshCollider>().sharedMesh = FloorTriangle(-0.5f, ARENA_W + 0.5f, -0.5f, ARENA_L + 0.5f);
+        floorCollider.isStatic = true;
 
         // Walls: panels tiled along each side, inner face on the arena boundary.
         var walls = new GameObject("Walls").transform;
@@ -322,6 +331,24 @@ public static class MiniDormBuilder
         Object.DestroyImmediate(root);
         if (!ok) throw new System.InvalidOperationException("Saving " + path + " failed.");
         return prefab;
+    }
+
+    // One upward-facing triangle (y = 0) containing the rectangle [x0, x1] x [z0, z1], saved next to the materials:
+    // base 3 widths along z0, apex at z0 + 2 lengths (its sides pass half a width outside the far corners).
+    static Mesh FloorTriangle(float x0, float x1, float z0, float z1)
+    {
+        float w = x1 - x0, l = z1 - z0, cx = (x0 + x1) / 2f;
+        string path = MaterialDir + "/Mini_FloorTriangle.asset";
+        var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+        bool create = mesh == null;
+        if (create) mesh = new Mesh { name = "Mini_FloorTriangle" };
+        mesh.Clear();
+        mesh.vertices = new[] { new Vector3(cx - 1.5f * w, 0f, z0), new Vector3(cx, 0f, z0 + 2f * l), new Vector3(cx + 1.5f * w, 0f, z0) };
+        mesh.triangles = new[] { 0, 1, 2 };   // clockwise seen from above = faces up
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        if (create) AssetDatabase.CreateAsset(mesh, path); else EditorUtility.SetDirty(mesh);
+        return mesh;
     }
 
     static Material GetMaterial(string name, Color color)

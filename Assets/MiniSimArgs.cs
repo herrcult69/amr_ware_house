@@ -13,6 +13,7 @@ using RosMessageTypes.Nav;
 ///   -startPose x,y,yawdeg              start in the spawn-relative ROS map frame of locations_mini_dorm.yaml;
 ///                                      /odom keeps the spawn as its origin, so it reports (x, y, yaw), not (0, 0, 0)
 ///   -wheelOdom 0|1  -scanNoise &lt;m&gt;  -obstacle 0|1  -timeScale &lt;f&gt;  -fps &lt;n&gt; (player only, default 100)
+///   -odomTrack &lt;m&gt;  -odomRadius &lt;m&gt;   wheel-odometry track width / wheel radius; 0 or absent = prefab value
 /// /ground_truth/odom: nav_msgs/Odometry, frame map, child drive_center, spawn-relative, 20 Hz, fixed sim time.
 /// </summary>
 [DefaultExecutionOrder(-1000)]
@@ -88,6 +89,9 @@ public class MiniSimArgs : MonoBehaviour
 
         string wheel = Arg(args, "-wheelOdom");
         if (wheel != null) odom.useWheelOdometry = wheel == "1";
+        string track = Arg(args, "-odomTrack"), radius = Arg(args, "-odomRadius");
+        if (track != null && ParseFloat(track, "-odomTrack") > 0f) odom.trackWidth = ParseFloat(track, "-odomTrack");
+        if (radius != null && ParseFloat(radius, "-odomRadius") > 0f) odom.wheelRadius = ParseFloat(radius, "-odomRadius");
         string noise = Arg(args, "-scanNoise");
         if (noise != null)
             foreach (var scan in FindObjectsOfType<PlanarLaserScanPublisher>()) scan.rangeNoiseSigma = Mathf.Max(0f, ParseFloat(noise, "-scanNoise"));
@@ -97,9 +101,10 @@ public class MiniSimArgs : MonoBehaviour
         if (timeScale != null) Time.timeScale = Mathf.Max(0.01f, ParseFloat(timeScale, "-timeScale"));
 
         Debug.Log(string.Format(CultureInfo.InvariantCulture,
-            "[MiniSimArgs] ros {0}:{1}, startPose {2}, wheelOdom {3}, scanNoise {4}, obstacle {5}, timeScale {6}, fixedDt {7}, targetFps {8}",
+            "[MiniSimArgs] ros {0}:{1}, startPose {2}, wheelOdom {3} (track {9}, radius {10}), scanNoise {4}, obstacle {5}, timeScale {6}, fixedDt {7}, targetFps {8}",
             ros.RosIPAddress, ros.RosPort, start ?? "spawn", odom.useWheelOdometry,
-            noise ?? "0", Arg(args, "-obstacle") ?? "1", Time.timeScale, Time.fixedDeltaTime, Application.targetFrameRate));
+            noise ?? "0", Arg(args, "-obstacle") ?? "1", Time.timeScale, Time.fixedDeltaTime, Application.targetFrameRate,
+            odom.trackWidth, odom.wheelRadius));
     }
 
     // Moves the robot so drive_centre sits at ROS map (x, y, yaw) relative to the spawn, before the first physics step.

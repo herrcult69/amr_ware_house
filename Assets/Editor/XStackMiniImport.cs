@@ -21,6 +21,11 @@ public static class XStackMiniImport
     // force limit is the joint torque in N m: TT stall ~0.08 N m = ~2.5 N at the 32.5 mm wheel.
     public const float WheelRadius = 0.0325f, TrackWidth = 0.200f, MaxLift = 0.17f;
     const float WheelDamping = 10f, WheelForceLimit = 0.08f;
+    // Calibrated (effective) wheel-odometry geometry, UMBmark-style (Unity brief #6, plans/mini-sim/results.md):
+    // straight runs give the effective rolling radius (on the Mini_Dorm mesh floor it is the nominal 32.5 mm within
+    // 0.1%, so no correction), then in-place spins give the effective track (~0.6% wider than the 0.200 m axle:
+    // the wheels scrub in a spin). The controller keeps the nominal values above.
+    public const float OdomWheelRadius = WheelRadius, OdomTrackWidth = 0.2012f;
     const float LiftStiffness = 10000f, LiftDamping = 100f, LiftForceLimit = 20f;
     // Lidar (RPLIDAR C1): 360 deg, 500 rays = 0.72 deg, 0.05-12 m, 10 Hz.
     const int ScanRays = 500;
@@ -120,6 +125,8 @@ public static class XStackMiniImport
         odom.childFrameId = "drive_center";
         odom.publishHz = 50f;
         odom.useWheelOdometry = false;
+        odom.wheelRadius = OdomWheelRadius;
+        odom.trackWidth = OdomTrackWidth;
 
         root.AddComponent<MiniStatusPublisher>().forkCarriage = controller.forkCarriage;
 
