@@ -325,6 +325,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1088870101827331662}
   - component: {fileID: 8177060696135366105}
+  - component: {fileID: 8329909977066137215}
   m_Layer: 0
   m_Name: Mini_Pallet
   m_TagString: Untagged
@@ -379,6 +380,19 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
+--- !u!114 &8329909977066137215
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5809958768097549889}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4c845dfae7bb61a41b542b9bfcb7dcd0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  contactOffset: 0.002
 --- !u!1 &8920344163085746664
 GameObject:
   m_ObjectHideFlags: 0

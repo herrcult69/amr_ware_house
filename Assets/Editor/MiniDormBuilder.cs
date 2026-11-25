@@ -48,6 +48,10 @@ public static class MiniDormBuilder
     public const float FLOOR_RUNNER_W = 0.020f;          // tier-1 runners under the pallet side runners
     public const float STATION_W = 0.30f, STATION_D = 0.20f, STATION_H = 0.12f;
     public const float OBSTACLE_D = 0.10f, OBSTACLE_H = 0.20f;
+    // Walker yields (HumanWalker.yieldToObstacles): stops this far short of anything in its path, resumes after the
+    // path stayed clear this long. Small on purpose: velocity_gate must keep the robot off the walker, not the walker.
+    public const float OBSTACLE_YIELD_GAP = 0.02f, OBSTACLE_YIELD_WAIT = 1.0f;
+    public const float OBSTACLE_YIELD_TURN_BACK = 3.0f;    // still blocked after this: walk back (robot may be waiting too)
 
     // Loaded bays: {bay, tier}. Tier 1 or 2.
     static readonly int[,] RackALoads = { { 0, 1 }, { 0, 2 }, { 1, 1 }, { 2, 2 } };
@@ -217,6 +221,7 @@ public static class MiniDormBuilder
     {
         var root = new GameObject("Mini_Pallet");
         var rb = root.AddComponent<Rigidbody>();
+        root.AddComponent<MiniContactOffset>();   // 2 mm instead of 10 mm: no phantom fork contacts (brief #5)
         rb.mass = PALLET_MASS + LOAD_MASS;
         rb.interpolation = RigidbodyInterpolation.None;
         float runnerH = PALLET_H - DECK_T;
@@ -237,6 +242,7 @@ public static class MiniDormBuilder
     {
         var root = new GameObject(name);
         float length = RackLength(bays);
+        root.AddComponent<MiniContactOffset>();   // 2 mm: shelf/posts vs forks and pallets (brief #5)
         float postZ = LEG_OFFSET - POST / 2f;   // front face of the front posts at +LEG_OFFSET
         for (int i = 0; i <= bays; i++)
         {
@@ -282,6 +288,10 @@ public static class MiniDormBuilder
         var walker = root.AddComponent<HumanWalker>();
         walker.speed = OBSTACLE_SPEED;
         walker.pauseTime = OBSTACLE_PAUSE;
+        walker.yieldToObstacles = true;
+        walker.yieldClearance = OBSTACLE_YIELD_GAP;
+        walker.yieldResumeDelay = OBSTACLE_YIELD_WAIT;
+        walker.yieldTurnBackAfter = OBSTACLE_YIELD_TURN_BACK;
         walker.pathEnd = new Vector3(OBSTACLE_X1 - OBSTACLE_X0, 0, 0);
         var body = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         body.name = "Body";

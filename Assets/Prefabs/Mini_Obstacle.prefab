@@ -187,3 +187,11 @@ MonoBehaviour:
   legRight: {fileID: 0}
   legSwing: 0.25
   strideHz: 1
+  yieldToObstacles: 1
+  yieldClearance: 0.02
+  yieldResumeDelay: 1
+  yieldTurnBackAfter: 3
+  yieldSkin: 0.002
+  yieldMask:
+    serializedVersion: 2
+    m_Bits: 4294967295

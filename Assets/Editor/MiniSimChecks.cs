@@ -30,6 +30,7 @@ public static class MiniSimChecks
         CheckPrefab(report);
         CheckMotion(report);
         CheckScan(report);
+        CheckWalkerYield(report);
         File.WriteAllText(Path.Combine(ReportDir, "mini-checks.txt"), report.ToString().Replace("\r\n", "\n"));
         Debug.Log("[MiniSimChecks] PASS\n" + report);
     }
@@ -86,6 +87,45 @@ public static class MiniSimChecks
     }
 
     // moveTo: optional Unity position for the robot root (open floor for motion tests; the spawn is 8 cm from the near wall).
+    // Mini_Obstacle stops short of what is in its path (brief #5), the Milestone Human prefab keeps walking through.
+    static void CheckWalkerYield(StringBuilder report)
+    {
+        var human = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Human.prefab").GetComponent<HumanWalker>();
+        Require(!human.yieldToObstacles, "Human.prefab HumanWalker yields (must stay off outside Mini_Dorm).");
+        EditorSceneManager.OpenScene("Assets/Scenes/Mini_Dorm.unity", OpenSceneMode.Single);
+        var w = UnityEngine.Object.FindObjectsOfType<HumanWalker>().Single();
+        Require(w.yieldToObstacles && w.yieldClearance == MiniDormBuilder.OBSTACLE_YIELD_GAP, "Mini_Obstacle does not yield.");
+        Vector3 dir = w.pathEnd.normalized, p = w.transform.position;
+        float step = w.speed * Time.fixedDeltaTime, r = MiniDormBuilder.OBSTACLE_D / 2f;
+        var probe = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        probe.transform.localScale = Vector3.one * 0.1f;
+        string Test(float gap, float side)
+        {
+            probe.transform.position = p + dir * side * (r + gap + 0.05f) + Vector3.up * 0.1f;
+            Physics.SyncTransforms();
+            return w.PathBlocked(dir, step) ? "blocked" : "clear";
+        }
+        string near = Test(w.yieldClearance - 0.005f, 1f), far = Test(w.yieldClearance + step + 0.005f, 1f), touching = Test(-0.005f, 1f), behind = Test(-0.005f, -1f);
+        Vector3 side = Vector3.Cross(Vector3.up, dir);
+        string Place(Vector3 at)
+        {
+            probe.transform.position = at + Vector3.up * 0.1f;
+            Physics.SyncTransforms();
+            return w.PathBlocked(dir, step) ? "blocked" : "clear";
+        }
+        // Corner: a box beside the path whose edge pokes 1 mm into the swept band, its near face 30 mm ahead of the body
+        // centre: the round body reaches that corner after ~13 mm (< step + clearance).
+        string corner = Place(p + dir * (0.03f + 0.05f) + side * (r - 0.001f + 0.05f));
+        // Alongside: a box touching the body's side (1 mm overlap), centred on the body: the walker may walk away.
+        string alongside = Place(p + side * (r - 0.001f + 0.05f));
+        UnityEngine.Object.DestroyImmediate(probe);
+        Require(near == "blocked" && far == "clear" && touching == "blocked" && behind == "clear" && corner == "blocked" && alongside == "clear" && w.yieldTurnBackAfter > 0f,
+            "walker yield: ahead gap-5mm " + near + ", ahead gap+step+5mm " + far + ", overlapping ahead " + touching + ", overlapping behind " + behind +
+            ", corner 1 mm into the path " + corner + ", touching alongside " + alongside + ", turn back " + w.yieldTurnBackAfter);
+        report.AppendLine("PASS walker yield: Human.prefab off; Mini_Obstacle gap " + N(w.yieldClearance) + " m, wait " + w.yieldResumeDelay + " s, turn back after " + w.yieldTurnBackAfter +
+            " s; box ahead at gap-5mm blocked, at gap+step+5mm clear, overlapping ahead blocked, overlapping behind clear, corner 1 mm into the path ~13 mm ahead blocked, touching alongside clear.");
+    }
+
     static StackerController OpenDorm(out PhysicsScene physics, Vector3? moveTo = null)
     {
         var scene = EditorSceneManager.OpenScene("Assets/Scenes/Mini_Dorm.unity", OpenSceneMode.Single);

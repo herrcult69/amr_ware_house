@@ -132,6 +132,11 @@ public static class XStackMiniImport
         scan.rangeNoiseSigma = 0f;
         scan.obstacleMask = Physics.DefaultRaycastLayers & ~(1 << robotLayer);
 
+        // Fork tines: 2 mm contact offset (default 10 mm) so fork + pallet/rack offsets (4 mm) stay below the 5 mm pocket
+        // clearance; otherwise PhysX keeps phantom fork-pallet contacts that push or pull an idle pallet (brief #5).
+        foreach (var fork in new[] { "left_fork_link", "right_fork_link" })
+            Link(root, fork).gameObject.AddComponent<MiniContactOffset>().contactOffset = 0.002f;
+
         // Same rectangle as config/robot_mini.yaml (drive_center frame), padding 0.01.
         var preview = driveCentre.gameObject.AddComponent<FootprintPreview>();
         preview.front = 0.175f;
