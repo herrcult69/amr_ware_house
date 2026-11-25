@@ -13,6 +13,24 @@ using UnityEngine.SceneManagement;
 public static class RosLocationExport
 {
     struct Entry { public string path; public float x, y, yaw, height; }
+    static string batchFile;  // set by ExportBatch: replaces the save dialog
+
+    // Batch: Unity -batchmode -executeMethod RosLocationExport.ExportBatch -rosExportScene <Assets/...unity>
+    //        -rosExportFile <yaml path>. Opens the scene (read only, never saved) and exports it without a dialog.
+    public static void ExportBatch()
+    {
+        string[] args = System.Environment.GetCommandLineArgs();
+        string Arg(string key) { int i = System.Array.IndexOf(args, key); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
+        string scenePath = Arg("-rosExportScene"), file = Arg("-rosExportFile");
+        if (scenePath == null || file == null) throw new System.ArgumentException("Need -rosExportScene and -rosExportFile.");
+        UnityEditor.SceneManagement.EditorSceneManager.OpenScene(scenePath, UnityEditor.SceneManagement.OpenSceneMode.Single);
+        file = Path.GetFullPath(file);
+        System.DateTime before = File.Exists(file) ? File.GetLastWriteTimeUtc(file) : System.DateTime.MinValue;
+        batchFile = file;
+        try { Export(); }
+        finally { batchFile = null; }
+        if (!File.Exists(file) || File.GetLastWriteTimeUtc(file) == before) throw new System.InvalidOperationException("ROS export failed: " + file);
+    }
 
     [MenuItem("Tools/Export ROS Locations")]
     static void Export()
@@ -41,15 +59,15 @@ public static class RosLocationExport
         {
             if (t.IsChildOf(robot)) continue;  // the pallet carried on the forks is not a location
             // Pallet centre = TopDeck centre (the prefab pivot sits on a corner); forks enter along its local Z
-            if (t.name == "TopDeck" && t.parent != null && t.parent.name.StartsWith("StandardPallet"))
+            if (t.name == "TopDeck" && t.parent != null && (t.parent.name.StartsWith("StandardPallet") || t.parent.name.StartsWith("Mini_Pallet")))
                 packages.Add(Make(t.parent, t.position, new[] { t.forward, -t.forward }, origin, inv));
-            else if (t.name.StartsWith("Workbench"))
+            else if (t.name.StartsWith("Workbench") || t.name.StartsWith("Mini_Station"))
                 stations.Add(Make(t, t.position, new[] { t.right, -t.right, t.forward, -t.forward }, origin, inv));
         }
 
         string dir = Path.GetFullPath(Path.Combine(Application.dataPath,
             "../../CollaborativeAMRStockerization/catkin_ws/src/amr_navigation/config"));
-        string file = EditorUtility.SaveFilePanel("Export ROS Locations", Directory.Exists(dir) ? dir : "",
+        string file = batchFile ?? EditorUtility.SaveFilePanel("Export ROS Locations", Directory.Exists(dir) ? dir : "",
             "locations_" + scene.name.ToLowerInvariant() + ".yaml", "yaml");
         if (string.IsNullOrEmpty(file)) return;
 
@@ -59,7 +77,7 @@ public static class RosLocationExport
         sb.AppendLine("# heading while reversing in (points from the object out to the aisle). height: base height (m).");
         Write(sb, "packages", "package", packages);
         Write(sb, "stations", "station", stations);
-        File.WriteAllText(file, sb.ToString());
+        File.WriteAllText(file, sb.ToString().Replace("\r\n", "\n"));  // LF: read inside the Linux ROS container
         Debug.LogFormat("[ROS Export] {0} packages, {1} stations -> {2}", packages.Count, stations.Count, file);
     }
 

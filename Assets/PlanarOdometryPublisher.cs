@@ -25,6 +25,26 @@ public class PlanarOdometryPublisher : MonoBehaviour
     [Tooltip("/clock rate, independent of publishHz. Every ROS sim-time timer ticks on this clock, so it should be the fastest topic. Capped at the physics rate (1 / Fixed Timestep).")]
     [Min(1f)] public float clockHz = 100f;
 
+    [Header("Wheel Odometry (optional, default off = ground truth)")]
+    [Tooltip("Integrate the left/right wheel joint angles every physics step, like the robot's encoder firmware, instead of publishing the ground-truth pose. Drifts with wheel slip.")]
+    public bool useWheelOdometry = false;
+    [Tooltip("Left/right drive wheel joints. Empty: taken from the StackerController on this robot.")]
+    public ArticulationBody leftWheel;
+    public ArticulationBody rightWheel;
+    [Tooltip("Wheel radius / track width (m). 0: taken from the StackerController on this robot.")]
+    [Min(0f)] public float wheelRadius = 0f;
+    [Min(0f)] public float trackWidth = 0f;
+
+    [Header("Explicit odom origin (optional, default off = origin at the start pose)")]
+    [Tooltip("Use the Unity pose below as the odom origin instead of the robot pose at the first physics step, so a robot teleported away from its spawn still reports its pose in the spawn-relative map frame.")]
+    public bool useExplicitOrigin = false;
+    public Vector3 explicitOriginPosition;
+    [Tooltip("Unity yaw (deg) of the origin; ROS +x points along it.")]
+    public float explicitOriginYaw;
+
+    private double wheelX, wheelY, wheelHeading, wheelDistance, wheelTurn;
+    private float previousLeftAngle, previousRightAngle;
+
     private double previousClockTime = double.NegativeInfinity;
     private ROSConnection ros;
     private Vector3 origin;
@@ -83,14 +103,20 @@ public class PlanarOdometryPublisher : MonoBehaviour
         // Capture the actual moving link, not the stationary prefab wrapper.
         if (!initialized)
         {
-            origin = robotBase.position;
-            originYaw = Quaternion.Euler(0f, robotBase.eulerAngles.y, 0f);
-            previousPosition = origin;
+            origin = useExplicitOrigin ? explicitOriginPosition : robotBase.position;
+            originYaw = Quaternion.Euler(0f, useExplicitOrigin ? explicitOriginYaw : robotBase.eulerAngles.y, 0f);
+            previousPosition = robotBase.position;
             previousYaw = robotBase.eulerAngles.y;
             previousTime = now;
+            if (useWheelOdometry && !InitWheelOdometry())
+            {
+                enabled = false;
+                return;
+            }
             initialized = true;
             return;
         }
+        if (useWheelOdometry) IntegrateWheels();
 
         // Clock first, on its own timer, so the clock is never behind the odom/tf stamped at the same tick.
         if (now - previousClockTime >= 1.0 / Math.Max(1f, clockHz) - halfStep)
@@ -112,6 +138,20 @@ public class PlanarOdometryPublisher : MonoBehaviour
         Vector3 bodyVelocity = Quaternion.Inverse(Quaternion.Euler(0, yaw, 0))
             * ((position - previousPosition) / (float)dt);
         double angularZ = -Mathf.DeltaAngle(previousYaw, yaw) * Mathf.Deg2Rad / dt;
+        // ROS-frame pose/twist; ground truth unless the wheel-odometry option replaces them.
+        double poseX = relative.z, poseY = -relative.x, linearX = bodyVelocity.z, linearY = -bodyVelocity.x;
+        if (useWheelOdometry)
+        {
+            poseX = wheelX;
+            poseY = wheelY;
+            heading = wheelHeading;
+            rotation = new QuaternionMsg(0, 0, Math.Sin(heading / 2), Math.Cos(heading / 2));
+            linearX = wheelDistance / dt;
+            linearY = 0;
+            angularZ = wheelTurn / dt;
+            wheelDistance = 0;
+            wheelTurn = 0;
+        }
 
         double seconds = now;
         uint sec = (uint)Math.Floor(seconds);
@@ -121,9 +161,9 @@ public class PlanarOdometryPublisher : MonoBehaviour
         odom.header.frame_id = "odom";
         odom.header.stamp = stamp;
         odom.child_frame_id = childFrameId;
-        odom.pose.pose.position = new PointMsg(relative.z, -relative.x, 0);
+        odom.pose.pose.position = new PointMsg(poseX, poseY, 0);
         odom.pose.pose.orientation = rotation;
-        odom.twist.twist.linear = new Vector3Msg(bodyVelocity.z, -bodyVelocity.x, 0);
+        odom.twist.twist.linear = new Vector3Msg(linearX, linearY, 0);
         odom.twist.twist.angular = new Vector3Msg(0, 0, angularZ);
         // Zero covariance is intentional for this ideal ground-truth lesson only.
 
@@ -131,7 +171,7 @@ public class PlanarOdometryPublisher : MonoBehaviour
         transformMessage.header.frame_id = "odom";
         transformMessage.header.stamp = stamp;
         transformMessage.child_frame_id = childFrameId;
-        transformMessage.transform.translation = new Vector3Msg(relative.z, -relative.x, 0);
+        transformMessage.transform.translation = new Vector3Msg(poseX, poseY, 0);
         transformMessage.transform.rotation = rotation;
 
         ros.Publish("/odom", odom);
@@ -139,5 +179,53 @@ public class PlanarOdometryPublisher : MonoBehaviour
         previousPosition = position;
         previousYaw = yaw;
         previousTime = now;
+    }
+
+    // Resolve wheels and geometry for the wheel-odometry option; false (with an error) if anything is missing.
+    bool InitWheelOdometry()
+    {
+        var controller = GetComponentInParent<StackerController>() ?? robotBase.GetComponentInParent<StackerController>();
+        if (controller != null)
+        {
+            if (leftWheel == null) leftWheel = controller.leftWheel;
+            if (rightWheel == null) rightWheel = controller.rightWheel;
+            if (wheelRadius <= 0f) wheelRadius = controller.wheelRadius;
+            if (trackWidth <= 0f) trackWidth = controller.trackWidth;
+        }
+        if (leftWheel == null || rightWheel == null || wheelRadius <= 0f || trackWidth <= 0f)
+        {
+            Debug.LogError("[Odometry] Wheel odometry needs both wheel joints, a wheel radius and a track width.", this);
+            return false;
+        }
+        previousLeftAngle = leftWheel.jointPosition[0];
+        previousRightAngle = rightWheel.jointPosition[0];
+        wheelX = wheelY = wheelHeading = wheelDistance = wheelTurn = 0;
+        if (useExplicitOrigin)
+        {
+            // Start the dead reckoning at the current pose in the origin frame (ROS x = Unity z, ROS y = -Unity x).
+            Vector3 rel = Quaternion.Inverse(originYaw) * (robotBase.position - origin);
+            wheelX = rel.z;
+            wheelY = -rel.x;
+            wheelHeading = -Mathf.DeltaAngle(originYaw.eulerAngles.y, robotBase.eulerAngles.y) * Mathf.Deg2Rad;
+        }
+        return true;
+    }
+
+    // Encoder-style dead reckoning, ROS frame (x forward, y left), started at the spawn pose like the ground truth.
+    // A positive joint angle step turns the wheel forward (StackerController drives +targetVelocity for +linear.x).
+    void IntegrateWheels()
+    {
+        float left = leftWheel.jointPosition[0], right = rightWheel.jointPosition[0];
+        double dl = Mathf.DeltaAngle(previousLeftAngle * Mathf.Rad2Deg, left * Mathf.Rad2Deg) * Mathf.Deg2Rad * wheelRadius;
+        double dr = Mathf.DeltaAngle(previousRightAngle * Mathf.Rad2Deg, right * Mathf.Rad2Deg) * Mathf.Deg2Rad * wheelRadius;
+        previousLeftAngle = left;
+        previousRightAngle = right;
+        double ds = 0.5 * (dl + dr), dth = (dr - dl) / trackWidth;
+        double mid = wheelHeading + 0.5 * dth;
+        wheelX += ds * Math.Cos(mid);
+        wheelY += ds * Math.Sin(mid);
+        wheelHeading = Math.Atan2(Math.Sin(wheelHeading + dth), Math.Cos(wheelHeading + dth));
+        wheelDistance += ds;
+        wheelTurn += dth;
     }
 }
