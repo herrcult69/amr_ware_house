@@ -58,12 +58,14 @@ public static class MiniPlayCheck
             var odom = UnityEngine.Object.FindObjectsOfType<PlanarOdometryPublisher>().Single();
             var scan = UnityEngine.Object.FindObjectsOfType<PlanarLaserScanPublisher>().Single();
             var status = UnityEngine.Object.FindObjectsOfType<MiniStatusPublisher>().Single();
+            var monitor = UnityEngine.Object.FindObjectsOfType<MiniGroundTruthMonitor>().Single();
+            int relays = UnityEngine.Object.FindObjectsOfType<MiniContactRelay>().Length;
             var pallets = UnityEngine.Object.FindObjectsOfType<Rigidbody>().Where(r => r.name.StartsWith("Mini_Pallet")).ToArray();
             float palletSpeed = pallets.Max(r => r.velocity.magnitude);
             string errors = SessionState.GetString(Key + ".Errors", "");
-            bool ok = odom.enabled && odom.useWheelOdometry && scan.enabled && scan.rangeNoiseSigma > 0f && status.enabled && errors.Length == 0 && palletSpeed < 0.01f;
+            bool ok = monitor.enabled && relays > 0 && odom.enabled && odom.useWheelOdometry && scan.enabled && scan.rangeNoiseSigma > 0f && status.enabled && errors.Length == 0 && palletSpeed < 0.01f;
             result = (ok ? "PASS" : "FAIL") + ": " + Time.timeAsDouble.ToString("0.00") + " s Play Mode, wheel odometry " + odom.enabled +
-                     ", scan enabled " + scan.enabled + " noise " + scan.rangeNoiseSigma + ", status " + status.enabled + ", " + pallets.Length +
+                     ", scan enabled " + scan.enabled + " noise " + scan.rangeNoiseSigma + ", status " + status.enabled + ", ground-truth monitor " + monitor.enabled + " (" + relays + " contact relays), " + pallets.Length +
                      " pallets at rest (max speed " + palletSpeed.ToString("0.0000") + " m/s)\nerrors:\n" + errors;
             code = ok ? 0 : 1;
         }

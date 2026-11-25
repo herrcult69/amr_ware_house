@@ -141,6 +141,7 @@ public static class MiniDormBuilder
         // Player options + ground truth (Mini_Dorm only). Its spawn = the saved drive_centre pose = ROS map origin.
         var spawn = robotInstance.GetComponentsInChildren<Transform>(true).Single(t => t.name == "drive_centre");
         var simArgs = new GameObject("MiniSimArgs").AddComponent<MiniSimArgs>();
+        simArgs.gameObject.AddComponent<MiniGroundTruthMonitor>();   // /ground_truth/pallets + /ground_truth/fork_contacts
         simArgs.spawnPosition = spawn.position;
         simArgs.spawnYaw = spawn.eulerAngles.y;
 
