@@ -8,7 +8,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 // Diagnostic (batch, edit-mode scripted physics, scene changes in memory only, never saved): spin xstack_mini in place
-// at several Mini_Dorm floor positions and compare the wheel-odometry turn (same integration as
+// at several Mini_Arena floor positions and compare the wheel-odometry turn (same integration as
 // PlanarOdometryPublisher, its calibrated radius/track) with the ground-truth turn. Writes
 // Unity/.diagnostics/mini/odom_diag.txt. Used for brief #6 (position-dependent spin slip).
 //   Unity -batchmode -nographics -quit -executeMethod MiniOdomDiag.Run -logFile <log>
@@ -25,7 +25,7 @@ public static class MiniOdomDiag
         float w = float.Parse(Environment.GetEnvironmentVariable("DIAG_W") ?? "0.35", CultureInfo.InvariantCulture);
         float secs = float.Parse(Environment.GetEnvironmentVariable("DIAG_T") ?? "18", CultureInfo.InvariantCulture);
         var log = new StringBuilder("floor " + floorMode + " w " + w + " T " + secs + "\n");
-        EditorSceneManager.OpenScene("Assets/Scenes/Mini_Dorm.unity", OpenSceneMode.Single);
+        EditorSceneManager.OpenScene("Assets/Scenes/Mini_Arena.unity", OpenSceneMode.Single);
         var fc = GameObject.Find("Floor_Collider");
         if (fc != null) { var fm = fc.GetComponent<MeshCollider>().sharedMesh; log.AppendLine("Floor_Collider mesh " + fm.name + " tris " + fm.triangles.Length / 3 + " normal " + fm.normals[0] + " bounds " + fm.bounds); }
         var original = Physics.simulationMode;
@@ -36,7 +36,7 @@ public static class MiniOdomDiag
             foreach (var m in new[] { (0.3f, 0f), (0.55f, 0f), (0.8f, 0f), (0.9f, 0f), (1.0f, 0f), (1.05f, 0f), (1.15f, 0f), (1.3f, 0.05f), (1.6f, 0f), (0.8f, 0.3f), (0.8f, -0.3f), (1.0f, 0.3f), (1.91f, 0.11f), (1.91f, 0.61f) })
                 foreach (float sign in new[] { 1f, -1f })
                 {
-                    var pos = new Vector3(MiniDormBuilder.START_X - m.Item2, 0f, MiniDormBuilder.START_Y + m.Item1);
+                    var pos = new Vector3(MiniArenaBuilder.START_X - m.Item2, 0f, MiniArenaBuilder.START_Y + m.Item1);
                     var c = Open(out var physics, pos, floorMode);
                     var odom = UnityEngine.Object.FindObjectsOfType<PlanarOdometryPublisher>().Single();
                     Transform b = odom.robotBase;
@@ -68,7 +68,7 @@ public static class MiniOdomDiag
 
     static StackerController Open(out PhysicsScene physics, Vector3 moveTo, string floorMode)
     {
-        var scene = EditorSceneManager.OpenScene("Assets/Scenes/Mini_Dorm.unity", OpenSceneMode.Single);
+        var scene = EditorSceneManager.OpenScene("Assets/Scenes/Mini_Arena.unity", OpenSceneMode.Single);
         physics = scene.GetPhysicsScene();
         foreach (var walker in UnityEngine.Object.FindObjectsOfType<HumanWalker>()) walker.gameObject.SetActive(false);
         // scene: as built (Floor_Collider = flat triangle-mesh quad). box: the old collider, the 0.02 m thick

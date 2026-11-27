@@ -8,10 +8,10 @@ using Unity.Robotics.ROSTCPConnector;
 using RosMessageTypes.Std;
 
 /// <summary>
-/// Mini_Dorm only (placed by MiniDormBuilder). Ground truth the ROS side cannot sense, for the docking sweep:
+/// Mini_Arena only (placed by MiniArenaBuilder). Ground truth the ROS side cannot sense, for the docking sweep:
 ///
 /// /ground_truth/pallets (std_msgs/String, 5 Hz): JSON {"Mini_Pallet_A1_T1": [x, y, z, yaw_deg], ...}
-///   Keys = pallet root names (the locations_mini_dorm.yaml "unity:" field without the "Pallets/" prefix).
+///   Keys = pallet root names (the locations_mini_arena.yaml "unity:" field without the "Pallets/" prefix).
 ///   x, y = TopDeck centre in the spawn-relative ROS map frame (same as /ground_truth/odom and the YAML);
 ///   z = pallet base height above the floor (m); yaw_deg = map heading of the pallet's fork-entry axis
 ///   (local +Z, pointing out to the aisle as built) = the YAML dock yaw while the pallet sits in its bay.

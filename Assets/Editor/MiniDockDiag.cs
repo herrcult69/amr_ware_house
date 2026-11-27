@@ -21,7 +21,7 @@ public static class MiniDockDiag
     const string Key = "MiniDockDiag.Active";
     static readonly string ReportDir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../.diagnostics/mini"));
     // (pallet, stage map x, y, yaw deg)
-    static readonly (string pallet, float x, float y)[] Cases = { ("Mini_Pallet_A3_T2", 1.91f, 0.61f), ("Mini_Pallet_A1_T2", 1.91f, 0.11f) };
+    static readonly (string pallet, float x, float y)[] Cases = { ("Mini_Pallet_A3_T2", 4.76f, 0.25f), ("Mini_Pallet_A1_T2", 4.76f, -0.25f) };
     const float Lift = 0.128f, Speed = 0.05f, LiftWait = 8f, Drive = 8.6f;
 
     static int caseIndex = -1;
@@ -67,7 +67,7 @@ public static class MiniDockDiag
     public static void Run()
     {
         Directory.CreateDirectory(ReportDir);
-        EditorSceneManager.OpenScene("Assets/Scenes/Mini_Dorm.unity", OpenSceneMode.Single);
+        EditorSceneManager.OpenScene("Assets/Scenes/Mini_Arena.unity", OpenSceneMode.Single);
         new GameObject("ROSConnection_Offline").AddComponent<Unity.Robotics.ROSTCPConnector.ROSConnection>().ConnectOnStart = false;
         foreach (var w in UnityEngine.Object.FindObjectsOfType<HumanWalker>()) { w.gameObject.SetActive(false); }
         string dis = Environment.GetEnvironmentVariable("DIAG_DISABLE");

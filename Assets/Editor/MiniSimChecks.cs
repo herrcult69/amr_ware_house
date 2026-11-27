@@ -10,7 +10,7 @@ using UnityEngine;
 // Batch-only checks for the XStack Mini (no Play Mode, no ROS, nothing saved):
 //   Unity -batchmode -nographics -quit -executeMethod MiniSimChecks.Run -logFile <log>
 // 1. Prefab: link/joint names, joint types and lift limits, controller/publisher settings, layers.
-// 2. Offline physics in Mini_Dorm: drive, turn, lift; wheel-joint odometry (same maths as
+// 2. Offline physics in Mini_Arena: drive, turn, lift; wheel-joint odometry (same maths as
 //    PlanarOdometryPublisher.useWheelOdometry) against ground truth.
 // 3. Scan probe at spawn: the 500 C1 rays as PlanarLaserScanPublisher casts them; self-hit sectors.
 // Reports go to Unity/.diagnostics/mini/.
@@ -87,17 +87,17 @@ public static class MiniSimChecks
         finally { PrefabUtility.UnloadPrefabContents(root); }
     }
 
-    // moveTo: optional Unity position for the robot root (open floor for motion tests; the spawn is 8 cm from the near wall).
+    // moveTo: optional Unity position for the robot root (open floor for motion tests).
     // Mini_Obstacle stops short of what is in its path (brief #5), the Milestone Human prefab keeps walking through.
     static void CheckWalkerYield(StringBuilder report)
     {
         var human = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Human.prefab").GetComponent<HumanWalker>();
-        Require(!human.yieldToObstacles, "Human.prefab HumanWalker yields (must stay off outside Mini_Dorm).");
-        EditorSceneManager.OpenScene("Assets/Scenes/Mini_Dorm.unity", OpenSceneMode.Single);
+        Require(!human.yieldToObstacles, "Human.prefab HumanWalker yields (must stay off outside Mini_Arena).");
+        EditorSceneManager.OpenScene("Assets/Scenes/Mini_Arena.unity", OpenSceneMode.Single);
         var w = UnityEngine.Object.FindObjectsOfType<HumanWalker>().Single();
-        Require(w.yieldToObstacles && w.yieldClearance == MiniDormBuilder.OBSTACLE_YIELD_GAP, "Mini_Obstacle does not yield.");
+        Require(w.yieldToObstacles && w.yieldClearance == MiniArenaBuilder.OBSTACLE_YIELD_GAP, "Mini_Obstacle does not yield.");
         Vector3 dir = w.pathEnd.normalized, p = w.transform.position;
-        float step = w.speed * Time.fixedDeltaTime, r = MiniDormBuilder.OBSTACLE_D / 2f;
+        float step = w.speed * Time.fixedDeltaTime, r = MiniArenaBuilder.OBSTACLE_D / 2f;
         var probe = GameObject.CreatePrimitive(PrimitiveType.Cube);
         probe.transform.localScale = Vector3.one * 0.1f;
         string Test(float gap, float side)
@@ -127,9 +127,9 @@ public static class MiniSimChecks
             " s; box ahead at gap-5mm blocked, at gap+step+5mm clear, overlapping ahead blocked, overlapping behind clear, corner 1 mm into the path ~13 mm ahead blocked, touching alongside clear.");
     }
 
-    static StackerController OpenDorm(out PhysicsScene physics, Vector3? moveTo = null)
+    static StackerController OpenArena(out PhysicsScene physics, Vector3? moveTo = null)
     {
-        var scene = EditorSceneManager.OpenScene("Assets/Scenes/Mini_Dorm.unity", OpenSceneMode.Single);
+        var scene = EditorSceneManager.OpenScene("Assets/Scenes/Mini_Arena.unity", OpenSceneMode.Single);
         physics = scene.GetPhysicsScene();
         var c = UnityEngine.Object.FindObjectsOfType<StackerController>().Single();
         if (moveTo.HasValue)
@@ -160,7 +160,7 @@ public static class MiniSimChecks
             Physics.simulationMode = SimulationMode.Script;
             foreach (var cmd in new[] { new Vector2(0.10f, 0), new Vector2(-0.08f, 0), new Vector2(0, 0.5f), new Vector2(0, -0.5f), new Vector2(0.15f, 0.3f), new Vector2(0.04f, 0) })
             {
-                var c = OpenDorm(out var physics, new Vector3(MiniDormBuilder.START_X, 0f, 0.80f));
+                var c = OpenArena(out var physics, new Vector3(MiniArenaBuilder.START_X, 0f, 0.80f));
                 var odom = UnityEngine.Object.FindObjectsOfType<PlanarOdometryPublisher>().Single();
                 Transform b = odom.robotBase;
                 Vector3 start = b.position;
@@ -197,7 +197,7 @@ public static class MiniSimChecks
 
             // Lift: 0 -> 0.10 -> 0.17 -> 0; joint position tracks and the forks move up in the world.
             {
-                var c = OpenDorm(out var physics, new Vector3(MiniDormBuilder.START_X, 0f, 0.80f));
+                var c = OpenArena(out var physics, new Vector3(MiniArenaBuilder.START_X, 0f, 0.80f));
                 var fork = Link(c.gameObject, "left_fork_link");
                 float y0 = fork.position.y;
                 foreach (float target in new[] { 0.10f, 0.17f, 0.0f })
@@ -224,7 +224,7 @@ public static class MiniSimChecks
         try
         {
             Physics.simulationMode = SimulationMode.Script;
-            var c = OpenDorm(out _);
+            var c = OpenArena(out _);
             var scan = UnityEngine.Object.FindObjectsOfType<PlanarLaserScanPublisher>().Single();
             Transform t = scan.transform;
             int count = scan.rayCount;

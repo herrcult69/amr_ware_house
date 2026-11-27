@@ -5,7 +5,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-// Opt-in batch Play Mode smoke test of Mini_Dorm with the optional features ON (wheel odometry, 1 cm scan noise),
+// Opt-in batch Play Mode smoke test of Mini_Arena with the optional features ON (wheel odometry, 1 cm scan noise),
 // set on the open scene in memory only (never saved). Needs no ROS endpoint: publishers queue while unconnected.
 // Fails on any exception or error log, or if a publisher disabled itself in Start.
 //   Unity -batchmode -nographics -executeMethod MiniPlayCheck.Run -logFile <log>   (no -quit: it exits itself)
@@ -31,7 +31,7 @@ public static class MiniPlayCheck
     {
         if (!Application.isBatchMode) throw new InvalidOperationException("Batch-only.");
         Directory.CreateDirectory(ReportDir);
-        EditorSceneManager.OpenScene("Assets/Scenes/Mini_Dorm.unity", OpenSceneMode.Single);
+        EditorSceneManager.OpenScene("Assets/Scenes/Mini_Arena.unity", OpenSceneMode.Single);
         var odom = UnityEngine.Object.FindObjectsOfType<PlanarOdometryPublisher>().Single();
         odom.useWheelOdometry = true;
         PrefabUtility.RecordPrefabInstancePropertyModifications(odom);   // survive the Play Mode domain reload

@@ -180,7 +180,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b0307c102de0f8c419ee58f8b425aa72, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  pathEnd: {x: 1.5, y: 0, z: 0}
+  pathEnd: {x: 2.7, y: 0, z: 0}
   speed: 0.3
   pauseTime: 1
   legLeft: {fileID: 0}

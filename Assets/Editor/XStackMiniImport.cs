@@ -22,7 +22,7 @@ public static class XStackMiniImport
     public const float WheelRadius = 0.0325f, TrackWidth = 0.200f, MaxLift = 0.17f;
     const float WheelDamping = 10f, WheelForceLimit = 0.08f;
     // Calibrated (effective) wheel-odometry geometry, UMBmark-style (Unity brief #6, plans/mini-sim/results.md):
-    // straight runs give the effective rolling radius (on the Mini_Dorm mesh floor it is the nominal 32.5 mm within
+    // straight runs give the effective rolling radius (on the Mini_Arena mesh floor it is the nominal 32.5 mm within
     // 0.1%, so no correction), then in-place spins give the effective track (~0.6% wider than the 0.200 m axle:
     // the wheels scrub in a spin). The controller keeps the nominal values above.
     public const float OdomWheelRadius = WheelRadius, OdomTrackWidth = 0.2012f;

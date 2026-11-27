@@ -7,12 +7,13 @@ using RosMessageTypes.Geometry;
 using RosMessageTypes.Nav;
 
 /// <summary>
-/// Mini_Dorm only (placed by MiniDormBuilder). Reads player command-line options before anything connects or
+/// Mini_Arena only (placed by MiniArenaBuilder). Reads player command-line options before anything connects or
 /// simulates, and publishes the ground-truth pose for the overnight tests.
 ///   -rosIP &lt;ip&gt; -rosPort &lt;port&gt;      ROS-TCP endpoint (default: ROSConnectionPrefab, 127.0.0.1:10000)
-///   -startPose x,y,yawdeg              start in the spawn-relative ROS map frame of locations_mini_dorm.yaml;
+///   -startPose x,y,yawdeg              start in the spawn-relative ROS map frame of locations_mini_arena.yaml;
 ///                                      /odom keeps the spawn as its origin, so it reports (x, y, yaw), not (0, 0, 0)
 ///   -wheelOdom 0|1  -scanNoise &lt;m&gt;  -obstacle 0|1  -timeScale &lt;f&gt;  -fps &lt;n&gt; (player only, default 100)
+///   -fullscreen  (windowed player only; default a 1280x720 window, size from -screen-width / -screen-height)
 ///   -odomTrack &lt;m&gt;  -odomRadius &lt;m&gt;   wheel-odometry track width / wheel radius; 0 or absent = prefab value
 /// /ground_truth/odom: nav_msgs/Odometry, frame map, child drive_center, spawn-relative, 20 Hz, fixed sim time.
 /// </summary>
@@ -20,7 +21,7 @@ using RosMessageTypes.Nav;
 [DisallowMultipleComponent]
 public class MiniSimArgs : MonoBehaviour
 {
-    [Tooltip("Unity pose of drive_centre at the saved spawn = ROS map origin. Set by MiniDormBuilder.")]
+    [Tooltip("Unity pose of drive_centre at the saved spawn = ROS map origin. Set by MiniArenaBuilder.")]
     public Vector3 spawnPosition;
     public float spawnYaw;
     public string groundTruthTopic = "/ground_truth/odom";
@@ -58,6 +59,19 @@ public class MiniSimArgs : MonoBehaviour
             QualitySettings.vSyncCount = 0;
             string fps = Arg(args, "-fps");
             Application.targetFrameRate = fps != null ? (int)ParseFloat(fps, "-fps") : 100;
+            // Windowed player: Unity restores the last screen mode from the registry, so force a 1280x720 window
+            // (-screen-width / -screen-height override the size) unless -fullscreen. Nothing to do in -batchmode.
+            if (!Application.isBatchMode)
+            {
+                if (Array.IndexOf(args, "-fullscreen") >= 0)
+                    Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow);
+                else
+                {
+                    string sw = Arg(args, "-screen-width"), sh = Arg(args, "-screen-height");
+                    Screen.SetResolution(sw != null ? (int)ParseFloat(sw, "-screen-width") : 1280,
+                                         sh != null ? (int)ParseFloat(sh, "-screen-height") : 720, FullScreenMode.Windowed);
+                }
+            }
         }
 
         ros = ROSConnection.GetOrCreateInstance();   // before its Start(), which connects
@@ -105,6 +119,15 @@ public class MiniSimArgs : MonoBehaviour
             ros.RosIPAddress, ros.RosPort, start ?? "spawn", odom.useWheelOdometry,
             noise ?? "0", Arg(args, "-obstacle") ?? "1", Time.timeScale, Time.fixedDeltaTime, Application.targetFrameRate,
             odom.trackWidth, odom.wheelRadius));
+    }
+
+    // Logs the window the player ended up with (SetResolution applies at the end of the frame).
+    System.Collections.IEnumerator Start()
+    {
+        if (Application.isEditor || Application.isBatchMode) yield break;
+        yield return null;
+        yield return null;
+        Debug.Log(string.Format(CultureInfo.InvariantCulture, "[MiniSimArgs] Screen {0}x{1} {2}", Screen.width, Screen.height, Screen.fullScreenMode));
     }
 
     // Moves the robot so drive_centre sits at ROS map (x, y, yaw) relative to the spawn, before the first physics step.
