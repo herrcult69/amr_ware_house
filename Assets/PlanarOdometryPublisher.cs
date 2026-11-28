@@ -19,6 +19,10 @@ public class PlanarOdometryPublisher : MonoBehaviour
     [Tooltip("Moving pose reference: legacy base_link or XStack drive_centre. Height is projected to zero.")]
     public Transform robotBase;
     public string childFrameId = "base_footprint";
+    [Tooltip("Odometry topic. Mini + IMU: /wheel_odom, so the EKF owns /odom.")]
+    public string odomTopic = "/odom";
+    [Tooltip("Broadcast odom -> child frame on /tf. Off when another node (EKF) owns that transform.")]
+    public bool publishTf = true;
     private static PlanarOdometryPublisher clockOwner;
     [Tooltip("/odom and /tf rate.")]
     [Min(1f)] public float publishHz = 50f;
@@ -87,10 +91,17 @@ public class PlanarOdometryPublisher : MonoBehaviour
             return;
         }
 
+        if (string.IsNullOrWhiteSpace(odomTopic))
+        {
+            Debug.LogError("[Odometry] Set a nonempty odom topic.", this);
+            enabled = false;
+            return;
+        }
+
         clockOwner = this;
         ros = ROSConnection.GetOrCreateInstance();
-        ros.RegisterPublisher<OdometryMsg>("/odom");
-        ros.RegisterPublisher<TFMessageMsg>("/tf");
+        ros.RegisterPublisher<OdometryMsg>(odomTopic);
+        if (publishTf) ros.RegisterPublisher<TFMessageMsg>("/tf");
         ros.RegisterPublisher<ClockMsg>("/clock");
     }
 
@@ -174,8 +185,8 @@ public class PlanarOdometryPublisher : MonoBehaviour
         transformMessage.transform.translation = new Vector3Msg(poseX, poseY, 0);
         transformMessage.transform.rotation = rotation;
 
-        ros.Publish("/odom", odom);
-        ros.Publish("/tf", new TFMessageMsg(new[] { transformMessage }));
+        ros.Publish(odomTopic, odom);
+        if (publishTf) ros.Publish("/tf", new TFMessageMsg(new[] { transformMessage }));
         previousPosition = position;
         previousYaw = yaw;
         previousTime = now;

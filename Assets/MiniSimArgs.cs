@@ -15,6 +15,8 @@ using RosMessageTypes.Nav;
 ///   -wheelOdom 0|1  -scanNoise &lt;m&gt;  -obstacle 0|1  -timeScale &lt;f&gt;  -fps &lt;n&gt; (player only, default 100)
 ///   -fullscreen  (windowed player only; default a 1280x720 window, size from -screen-width / -screen-height)
 ///   -odomTrack &lt;m&gt;  -odomRadius &lt;m&gt;   wheel-odometry track width / wheel radius; 0 or absent = prefab value
+///   -imu 0|1  -imuPreset calibrated|pessimistic|off   1: add ImuPublisher (/imu, 100 Hz) on the robot body, odom on
+///                                      /wheel_odom without TF (the EKF owns odom -> drive_center). Default 0 = /odom + TF
 /// /ground_truth/odom: nav_msgs/Odometry, frame map, child drive_center, spawn-relative, 20 Hz, fixed sim time.
 /// </summary>
 [DefaultExecutionOrder(-1000)]
@@ -106,6 +108,21 @@ public class MiniSimArgs : MonoBehaviour
         string track = Arg(args, "-odomTrack"), radius = Arg(args, "-odomRadius");
         if (track != null && ParseFloat(track, "-odomTrack") > 0f) odom.trackWidth = ParseFloat(track, "-odomTrack");
         if (radius != null && ParseFloat(radius, "-odomRadius") > 0f) odom.wheelRadius = ParseFloat(radius, "-odomRadius");
+        string imu = Arg(args, "-imu"), imuPreset = Arg(args, "-imuPreset");
+        if (imu == "1")
+        {
+            var preset = ImuPublisher.NoisePreset.Calibrated;
+            if (imuPreset != null && !Enum.TryParse(imuPreset, true, out preset))
+                throw new ArgumentException("[MiniSimArgs] Bad -imuPreset value: " + imuPreset);
+            // drive_centre is a plain child of base_link (same axes), so the gyro sits on base_link's ArticulationBody.
+            var body = robotBase.GetComponentInParent<ArticulationBody>();
+            var gyro = body.gameObject.AddComponent<ImuPublisher>();   // Start() runs later, after these fields
+            gyro.body = body;
+            gyro.poseReference = robotBase;   // same link as /ground_truth/odom
+            gyro.preset = preset;
+            odom.odomTopic = "/wheel_odom";
+            odom.publishTf = false;
+        }
         string noise = Arg(args, "-scanNoise");
         if (noise != null)
             foreach (var scan in FindObjectsOfType<PlanarLaserScanPublisher>()) scan.rangeNoiseSigma = Mathf.Max(0f, ParseFloat(noise, "-scanNoise"));
@@ -115,10 +132,10 @@ public class MiniSimArgs : MonoBehaviour
         if (timeScale != null) Time.timeScale = Mathf.Max(0.01f, ParseFloat(timeScale, "-timeScale"));
 
         Debug.Log(string.Format(CultureInfo.InvariantCulture,
-            "[MiniSimArgs] ros {0}:{1}, startPose {2}, wheelOdom {3} (track {9}, radius {10}), scanNoise {4}, obstacle {5}, timeScale {6}, fixedDt {7}, targetFps {8}",
+            "[MiniSimArgs] ros {0}:{1}, startPose {2}, wheelOdom {3} (track {9}, radius {10}), scanNoise {4}, obstacle {5}, timeScale {6}, fixedDt {7}, targetFps {8}, imu {11} ({12}), odom {13} tf {14}",
             ros.RosIPAddress, ros.RosPort, start ?? "spawn", odom.useWheelOdometry,
             noise ?? "0", Arg(args, "-obstacle") ?? "1", Time.timeScale, Time.fixedDeltaTime, Application.targetFrameRate,
-            odom.trackWidth, odom.wheelRadius));
+            odom.trackWidth, odom.wheelRadius, imu == "1", imu == "1" ? (imuPreset ?? "calibrated") : "-", odom.odomTopic, odom.publishTf));
     }
 
     // Logs the window the player ended up with (SetResolution applies at the end of the frame).
