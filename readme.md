@@ -7,6 +7,8 @@
 > **Institution**: Vietnamese-German University (VGU) — Computer Science & Engineering  
 > **Companion ROS Repository**: `CollaborativeAMRStockerization` (ROS 1 Noetic in Docker)
 
+> **Status: Milestone 3 (complete).** Pairs with ROS repo branch `Milestone_3` (tag `milestone-3`): TEB planner, velocity gate with shields, dynamic crossing obstacle. Earlier milestones: `Milestone1_Hoa` (tag `milestone-1`), `Milestone_2` (tag `milestone-2`).
+
 ---
 
 ## 1. Project Overview
@@ -31,9 +33,9 @@ This Unity project simulates a high-fidelity digital twin of an indoor warehouse
 3. Open the project. *(First-time load will take 1–2 minutes to compile packages).*
 4. In the **Project** panel, open the primary warehouse scene:
    ```
-   Assets/Scenes/Milestone_1.unity
+   Assets/Scenes/Milestone_3.unity
    ```
-   *(Or `Milestone_2.unity` for expanded multi-aisle obstacle navigation).*
+   *(Use `Milestone_3_NoObstacles.unity` for the same layout without obstacles, `Milestone_1.unity` / `Milestone_2.unity` for earlier milestones).*
 5. Press the **Play (`▶`)** button at the top center of the editor.
 6. Check the Unity Console or Game window: You will see the connection handshake established with the ROS bridge (`127.0.0.1:10000`).
 
@@ -43,9 +45,10 @@ This Unity project simulates a high-fidelity digital twin of an indoor warehouse
 
 | Scene Path | Primary Robot | Description |
 | :--- | :--- | :--- |
-| `Assets/Scenes/Milestone_1.unity` | `xstack_amr` | **Primary Milestone 1 Scene**: Single warehouse corridor with pallet rack bay at $(4.0, 5.0)$ and $25\text{ cm}$ staging station at $(13.12, 0.0)$. Used for Milestone 1 replenishment and mapping. |
-| `Assets/Scenes/Milestone_2.unity` | `xstack_amr` | **Primary Milestone 2 Scene**: Multi-bay warehouse layout featuring static and dynamic obstacle configurations for `move_base` DWA obstacle avoidance. |
-| `Assets/Scenes/Milestone_3.unity` | `xstack_amr` | Extended multi-agent replenishment evaluation scene. |
+| `Assets/Scenes/Milestone_1.unity` | `xstack_amr` | **Milestone 1 Scene**: Single warehouse corridor with pallet rack bay at $(4.0, 5.0)$ and $25\text{ cm}$ staging station at $(13.12, 0.0)$. Used for Milestone 1 replenishment and mapping. |
+| `Assets/Scenes/Milestone_2.unity` | `xstack_amr` | **Milestone 2 Scene**: Multi-bay warehouse layout featuring static and dynamic obstacle configurations for `move_base` DWA obstacle avoidance. |
+| `Assets/Scenes/Milestone_3.unity` | `xstack_amr` | **Primary Milestone 3 Scene**: static obstacles plus `HumanWalker`, a person that walks across the aisle to test the velocity gate's crossing stop-and-wait with TEB. |
+| `Assets/Scenes/Milestone_3_NoObstacles.unity` | `xstack_amr` | Milestone 3 layout without obstacles, for mapping and baseline runs. |
 | `Assets/Scenes/WarehouseTraining.unity` | `reverse_stacker_amr` | Early training scene using the legacy robot model (`robot_profile:=legacy`). |
 
 ---
@@ -62,7 +65,7 @@ The modern differential-drive pallet stacker robot:
 * **Attached Components**:
   * `StackerController.cs`: Subscribes to `/cmd_vel` and `/lift_cmd`, drives joint torques, and supports WASD/RF keyboard overrides.
   * `PlanarOdometryPublisher.cs`: Tracks `drive_centre`, publishes `/odom` (child frame: `drive_center`), `/tf` (`odom -> drive_center`), and `/clock`.
-  * `PlanarLaserScanPublisher.cs`: Attached to `laser_link`, casts 181 rays across $180^\circ$ at 10 Hz ($0.05\text{ m} \to 10.0\text{ m}$).
+  * `PlanarLaserScanPublisher.cs`: Attached to `laser_link`, casts 361 rays at 10 Hz ($0.05\text{ m} \to 10.0\text{ m}$).
 
 ### 4.2 Legacy Stacker (`Assets/reverse_stacker_amr.prefab`)
 * The original robot prototype. Retained for regression tests using `robot_profile:=legacy`.
@@ -93,10 +96,10 @@ When the scene is running in Play mode, click inside the **Game** view to focus 
 | :--- | :---: | :--- | :---: | :--- |
 | `/cmd_vel` | Unity $\leftarrow$ ROS | `geometry_msgs/Twist` | Event / 20 Hz | Linear $X$ and angular $Z$ velocity setpoints. |
 | `/lift_cmd` | Unity $\leftarrow$ ROS | `std_msgs/Float32` | Event | Target mast elevation height ($0.00\text{ m} \to 0.75\text{ m}$). |
-| `/odom` | Unity $\rightarrow$ ROS | `nav_msgs/Odometry` | 20 Hz | Ground-truth planar pose of `drive_center` + velocity. |
-| `/tf` | Unity $\rightarrow$ ROS | `tf2_msgs/TFMessage` | 20 Hz | Dynamic coordinate transform `odom -> drive_center`. |
-| `/scan` | Unity $\rightarrow$ ROS | `sensor_msgs/LaserScan` | 10 Hz | 181-ray 2D planar LiDAR distance readings. |
-| `/clock` | Unity $\rightarrow$ ROS | `rosgraph_msgs/Clock` | 20 Hz | Simulation time clock (requires ROS `/use_sim_time: true`). |
+| `/odom` | Unity $\rightarrow$ ROS | `nav_msgs/Odometry` | 50 Hz | Ground-truth planar pose of `drive_center` + velocity. |
+| `/tf` | Unity $\rightarrow$ ROS | `tf2_msgs/TFMessage` | 50 Hz | Dynamic coordinate transform `odom -> drive_center`. |
+| `/scan` | Unity $\rightarrow$ ROS | `sensor_msgs/LaserScan` | 10 Hz | 361-ray 2D planar LiDAR distance readings. |
+| `/clock` | Unity $\rightarrow$ ROS | `rosgraph_msgs/Clock` | 100 Hz | Simulation time clock (requires ROS `/use_sim_time: true`). `/clock`, `/odom` and `/tf` all come from `FixedUpdate`, so they share one time source. |
 
 ---
 
